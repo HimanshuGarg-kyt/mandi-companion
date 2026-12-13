@@ -42,11 +42,45 @@ const MandiPlanner = (() => {
     return {days, subjects:[...subjects].sort((a,b)=>b[1]-a[1]), count, total};
   }
 
-  function openTasks(tasks) {
-    return tasks.filter(t => t.status !== 'done').sort((a,b) =>
-      (a.due+(a.time||'18:00')).localeCompare(b.due+(b.time||'18:00')));
+
+  function byDeadline(a,b) {
+    if (!a.due || !b.due) return Number(Boolean(b.due)) - Number(Boolean(a.due));
+    return (a.due + (a.time || '18:00')).localeCompare(b.due + (b.time || '18:00'));
   }
 
-  return {shiftMonth,collect,focusTotals,openTasks};
+  function openTasks(tasks) {
+    return tasks.filter(t => t.status !== 'done').sort(byDeadline);
+  }
+
+  // A section is a single weekly task. Its ordered markers drive its status.
+  const markerStages = [['todo','To do'], ['doing','In progress'], ['done','Done']];
+  const isSection = task => Array.isArray(task?.markers);
+  const checkedCount = section => section.markers.filter(m => m.status === 'done').length;
+  function sectionStatus(markers) {
+    if (markers.length && markers.every(m => m.status === 'done')) return 'done';
+    return markers.some(m => m.status !== 'todo') ? 'doing' : 'todo';
+  }
+
+  function validateSection(task) {
+    if (!isSection(task) || task.markers.length > 1000) throw new Error('Use up to 1,000 markers per section.');
+    const ids = new Set();
+    for (const marker of task.markers) {
+      if (!marker || typeof marker.id !== 'string' || !marker.id || ids.has(marker.id) ||
+          typeof marker.title !== 'string' || !marker.title.trim() || marker.title.length > 200) {
+        throw new Error('Each marker needs a name of up to 200 characters and a unique ID.');
+      }
+      // Accept older checklist backups that stored a checkbox instead of a status.
+      if (marker.status === undefined && typeof marker.done === 'boolean') {
+        marker.status = marker.done ? 'done' : 'todo';
+        delete marker.done;
+      }
+      if (!markerStages.some(([value]) => marker.status === value)) throw new Error('Invalid marker status.');
+      ids.add(marker.id);
+    }
+    if (task.status !== sectionStatus(task.markers)) throw new Error('Section progress does not match its markers.');
+  }
+
+  return {shiftMonth, collect, focusTotals, openTasks, byDeadline, markerStages, isSection,
+    checkedCount, sectionStatus, validateSection};
 })();
 if (typeof module !== 'undefined') module.exports = MandiPlanner;

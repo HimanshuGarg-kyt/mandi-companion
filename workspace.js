@@ -67,7 +67,7 @@ function createWorkspace(app) {
         ${state.settings.demo?`<div class="demo-banner"><span>Sample workspace</span>${btn('Use my own data','clear-demo','','text-btn')}</div>`:''}
         ${nav!=='overview'&&!state.subjects.length?`<details class="setup-tools"><summary>Set up your workspace</summary>${setupActions()}</details>`:''}
         ${content}
-        <footer><span>Mandi Companion · v4.4</span><span>Independent student tool · Not an official IIT Mandi app</span></footer>
+        <footer><span>Mandi Companion · v4.5</span><span>Independent student tool · Not an official IIT Mandi app</span></footer>
       </main>
     </div>
     <nav class="mobile-tabs" aria-label="Quick navigation">${tabs.map(([id,title,glyph])=>`<a href="#${id}" ${nav===id?'aria-current="page"':''}>${icon(glyph)}${title}</a>`).join('')}</nav>`;
@@ -89,7 +89,7 @@ function createWorkspace(app) {
     const due=pending.filter(t=>t.due===today).length;
     const exams=items.filter(x=>x.kind==='exam').length;
     const assessments=items.filter(x=>x.kind==='assessment').length;
-    const overdue=pending.filter(t=>t.due<today).length;
+    const overdue=pending.filter(t=>t.due&&t.due<today).length;
     if(count) highlights.push(count===1?'1 class':count+' classes');
     if(exams) highlights.push(plural(exams,'exam'));
     if(assessments) highlights.push(plural(assessments,'assessment'));
@@ -113,7 +113,7 @@ function createWorkspace(app) {
     const total=at.reduce((n,a)=>n+a.total,0), held=at.reduce((n,a)=>n+a.present,0);
     const low=at.filter(a=>a.below).length, exp=expenseSummary(s.transactions,today.slice(0,7));
     const gpa=sgpa(s.subjects), budget=s.settings.budget, left=budget-exp.net;
-    const due=pending.filter(t=>t.due===today).length, overdue=pending.filter(t=>t.due<today).length;
+    const due=pending.filter(t=>t.due===today).length, overdue=pending.filter(t=>t.due&&t.due<today).length;
     const card=(url,glyph,hue,label,value,detail,warn=false)=>`<a class="stat-card metric" href="#${url}">
       <div class="metric-head"><span class="metric-icon ${hue}">${icon(glyph)}</span>${label}</div>
       <div class="metric-value">${value}</div><div class="metric-detail ${warn?'danger-text':''}">${detail}</div></a>`;
@@ -184,7 +184,7 @@ function createWorkspace(app) {
   function eventRow({kind,row,time,subject}) {
     if (kind==='class') return classRow(row);
     const task=kind==='task', done=task&&row.status==='done';
-    const info=[names[kind],subject?.code,task?(done?'Done':(row.priority||'medium')+' priority'):'',
+    const info=[row.markers?'Section':names[kind],subject?.code,task?(done?'Done':(row.priority||'medium')+' priority'):'',
       kind==='assessment'?(row.scored==null||row.scored===''?'Result pending':row.scored+' / '+row.maximum):''].filter(Boolean).join(' · ');
     const id=esc(row.id), title=esc(row.title);
     return `<div class="class-row event-row">
@@ -194,8 +194,8 @@ function createWorkspace(app) {
         <span>${esc(info)}</span>
       </div>
       <div class="mark-actions">
-        ${task?`<button class="checkbox ${done?'checked':''}" data-action="toggle-task" data-id="${id}" aria-label="${done?'Reopen':'Complete'} ${title}">${done?icon('check'):''}</button>`:''}
-        ${iconBtn('Edit '+names[kind].toLowerCase()+' · '+row.title,actions[kind],'edit',`data-id="${id}"`)}
+        ${task&&!row.markers?`<button class="checkbox ${done?'checked':''}" data-action="toggle-task" data-id="${id}" aria-label="${done?'Reopen':'Complete'} ${title}">${done?icon('check'):''}</button>`:''}
+        ${iconBtn('Edit '+(row.markers?'section':names[kind].toLowerCase())+' · '+row.title,actions[kind],'edit',`data-id="${id}"`)}
       </div>
     </div>`;
   }
@@ -264,7 +264,7 @@ function createWorkspace(app) {
     ];
     const count=subset.classes.length+subset.tasks.length+allDay.length;
     openModal('Export '+dateTitle(selectedDay()),`<p>${count?plural(count,'event')+' in the current filter.':'No events to export in this view.'}</p>
-      <p class="export-copy">Includes planned classes, open tasks, exams and dated assessments. Exams and assessments use all-day entries. Times use your local time zone.</p>
+      <p class="export-copy">Includes planned classes, open tasks with deadlines, exams and dated assessments. Exams and assessments use all-day entries. Times use your local time zone.</p>
       <div class="form-actions">${btn('Close','close-modal','', 'secondary')}
       ${count?btn('Download .ics','agenda-download','download','primary'):''}</div>`);
     const button=document.querySelector('[data-action="agenda-download"]');
@@ -325,7 +325,7 @@ function createWorkspace(app) {
     if(id) {taskForm(id);return;}
     const track=(learningTracks[app.track]||customRoadmap())?.title || 'Roadmap';
     const note=[track,phase,title].filter(Boolean).join(' · ');
-    taskForm(undefined,'todo',{title:title.slice(0,180),due:localDate(),week:weekStart(),note,roadmapRef:ref,subject:''});
+    taskForm(undefined,'todo',{title:title.slice(0,180),due:'',week:weekStart(),note,roadmapRef:ref,subject:''});
   }
 
   function switchDay(next,action) {
@@ -369,4 +369,3 @@ function createWorkspace(app) {
 
   return {shell,overview,calendar,focusReport,indexTasks,planButton,timeLabel};
 }
-
